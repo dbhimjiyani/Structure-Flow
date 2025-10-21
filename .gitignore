@@ -1,5 +1,23 @@
+# VS Code and Visual Studio files
+.vs/
+.vscode/
+*.swp
+*.swo
+
+# Environment variables
+.env
+
+# Python
 __pycache__/
 *.pyc
-.env
+*.pyo
+*.pyd
 venv/
+env/
+
+# Logs
 *.log
+
+# OS files
+.DS_Store
+Thumbs.db

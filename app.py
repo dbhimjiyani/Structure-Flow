@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify, render_template
+﻿from flask import Flask, request, jsonify, render_template
 import requests
 import os
 import json
@@ -46,12 +46,17 @@ def create_schedule():
         }), 500
 
 def call_deepseek_api(user_input):
-    """Call DeepSeek API with the user's input"""
-    # Your DeepSeek API key - we'll set this as environment variable later
-    api_key = os.getenv('DEEPSEEK_API_KEY', 'sk-2df92cfeeb7b41f8878f55adf60dc2dc')
+    # ONLY use environment variable - NO HARDCODED KEY!
+    api_key = os.getenv('DEEPSEEK_API_KEY')
     
-    # DeepSeek API endpoint - VERIFY THIS IS CORRECT
-    api_url = "https://api.deepseek.com/chat/completions"  # This might need adjustment
+    if not api_key:
+        raise Exception("DeepSeek API key not found in environment variables")
+    
+    # Try different possible endpoints - DeepSeek might use different URLs
+    possible_endpoints = [
+        "https://api.deepseek.com/chat/completions",
+        "https://api.deepseek.com/v1/chat/completions"
+    ]
     
     headers = {
         'Authorization': f'Bearer {api_key}',
@@ -60,7 +65,7 @@ def call_deepseek_api(user_input):
     
     # System prompt that tells the AI exactly what to do
     system_prompt = """You are Structure Flow, an intelligent calendar assistant. 
-    Transform the user's unstructured input into a structured calendar schedule.
+    Transform the user's unstructured input into a structured calendar schedule. Be mindful of tasks that do or don't fit in the user's presumed work schedule 9-5 work and hour before and after for commute/getting ready, categorize and schedule accordingly.
     
     Return ONLY valid JSON with this exact structure:
     {
@@ -86,20 +91,29 @@ def call_deepseek_api(user_input):
     }"""
     
     payload = {
-        "model": "deepseek-chat",  # Verify this model name
+        "model": "deepseek-chat",
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_input}
         ],
-        "temperature": 0.3
+        "temperature": 0.3,
+        "max_tokens": 2000
     }
     
-    try:
-        response = requests.post(api_url, headers=headers, json=payload, timeout=30)
-        response.raise_for_status()  # Raises exception for bad status codes
-        return response.json()
-    except requests.exceptions.RequestException as e:
-        raise Exception(f"API call failed: {str(e)}")
+    # Try each possible endpoint
+    for api_url in possible_endpoints:
+        try:
+            print(f"Trying endpoint: {api_url}")
+            response = requests.post(api_url, headers=headers, json=payload, timeout=30)
+            response.raise_for_status()
+            print("✅ API call successful!")
+            return response.json()
+        except requests.exceptions.RequestException as e:
+            print(f"❌ Endpoint {api_url} failed: {e}")
+            continue
+    
+    raise Exception("All API endpoints failed. Please check the DeepSeek API documentation for the correct endpoint.")
+
 
 def parse_ai_response(ai_response):
     """Extract events from AI response"""
